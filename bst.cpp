@@ -21,6 +21,10 @@ struct TreeNode {
 TreeNode *bstRoot = NULL;
 
 string xorEncrypt(string text, string key);   // from encryption.cpp
+// from display.cpp
+void printTableHeader(string col1, string col2, string col3);
+void printTableRow(string col1, string col2, string col3);
+void printTableBorder();
 
 // Recursive insert: smaller names go left, bigger names go right
 TreeNode* insertNode(TreeNode *node, Credential c) {
@@ -50,7 +54,7 @@ void inorderMasked(TreeNode *node) {
         return;
     }
     inorderMasked(node->left);
-    cout << "  " << node->data.service << "  |  " << node->data.username << "  |  ********\n";
+    printTableRow(node->data.service, node->data.username, "********");
     inorderMasked(node->right);
 }
 
@@ -60,27 +64,30 @@ void inorderUnlocked(TreeNode *node, string masterKey) {
         return;
     }
     inorderUnlocked(node->left, masterKey);
-    cout << "  " << node->data.service << "  |  " << node->data.username << "  |  "
-         << xorEncrypt(node->data.encryptedPassword, masterKey) << "\n";
+    printTableRow(node->data.service, node->data.username,
+                  xorEncrypt(node->data.encryptedPassword, masterKey));
     inorderUnlocked(node->right, masterKey);
 }
 
 void showAllMasked() {
     if (bstRoot == NULL) {
-        cout << "Vault is empty.\n";
+        cout << "[INFO]  Vault is empty.\n";
         return;
     }
-    cout << "Service  |  Username  |  Password\n";
+    printTableHeader("Service", "Username", "Password");
     inorderMasked(bstRoot);
+    printTableBorder();
 }
 
 void showAllUnlocked(string masterKey) {
     if (bstRoot == NULL) {
-        cout << "Vault is empty.\n";
+        cout << "[INFO]  Vault is empty.\n";
         return;
     }
-    cout << "Service  |  Username  |  Password\n";
+    cout << "\n";
+    printTableHeader("Service", "Username", "Password");
     inorderUnlocked(bstRoot, masterKey);
+    printTableBorder();
 }
 
 // Postorder delete: delete children first, then the node

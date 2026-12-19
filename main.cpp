@@ -51,6 +51,15 @@ void showLog();
 // graph.cpp
 void checkPasswordReuse(string serviceName);
 void showPasswordSimilarity(string masterKey);
+// display.cpp
+void printLine(char symbol);
+void printBoxText(string text);
+void printBoxCentered(string text);
+void printTitle(string title);
+void printSection(string title);
+void printTableHeader(string col1, string col2, string col3);
+void printTableRow(string col1, string col2, string col3);
+void printTableBorder();
 // file_handling.cpp
 bool vaultFileExists();
 bool checkMasterKey(string key);
@@ -123,62 +132,62 @@ void rebuildBSTandHash() {
 // ---------------- Menu options ----------------
 
 void showMenu() {
-    cout << "\n========== VaultX ==========\n";
-    cout << "1. Add password\n";
-    cout << "2. View all services\n";
-    cout << "3. Show a password\n";
-    cout << "4. Delete password\n";
-    cout << "5. Undo last delete\n";
-    cout << "6. Check password reuse\n";
-    cout << "7. View activity log\n";
-    cout << "8. Password similarity check\n";
-    cout << "9. Exit\n";
-    cout << "Enter choice: ";
+    cout << "\n";
+    printLine('=');
+    printBoxCentered("MAIN MENU");
+    printLine('=');
+    printBoxText(" 1. Add password            6. Check password reuse");
+    printBoxText(" 2. View all services       7. View activity log");
+    printBoxText(" 3. Show a password         8. Password similarity check");
+    printBoxText(" 4. Delete password         9. Exit");
+    printBoxText(" 5. Undo last delete");
+    printLine('-');
+    cout << ">> Enter choice: ";
 }
 
 void addCredential(string masterKey) {
     if (getListCount() >= MAX_CREDENTIALS) {
-        cout << "Error: vault is full (maximum " << MAX_CREDENTIALS << " services).\n";
+        cout << "[ERROR] Vault is full (maximum " << MAX_CREDENTIALS << " services).\n";
         return;
     }
 
     Credential c;
     c.service = readLine("Service name: ");
     if (c.service == "") {
-        cout << "Error: service name cannot be empty.\n";
+        cout << "[ERROR] Service name cannot be empty.\n";
         return;
     }
     if (containsBar(c.service)) {
-        cout << "Error: service name cannot contain '|' (it is used as a separator in the vault file).\n";
+        cout << "[ERROR] Service name cannot contain '|' (it is used as a separator in the vault file).\n";
         return;
     }
 
     // Check for a duplicate before asking for the rest
     Credential existing;
     if (searchHash(c.service, existing)) {
-        cout << "Error: '" << c.service << "' already exists (username: " << existing.username << ").\n";
-        cout << "Delete it first (option 4) if you want to replace it.\n";
+        cout << "[ERROR] '" << c.service << "' already exists (username: " << existing.username << ").\n";
+        cout << "[TIP]   Delete it first (option 4) if you want to replace it.\n";
         return;
     }
 
     c.username = readLine("Username/Email: ");
     if (c.username == "") {
-        cout << "Error: username cannot be empty.\n";
+        cout << "[ERROR] Username cannot be empty.\n";
         return;
     }
     if (containsBar(c.username)) {
-        cout << "Error: username cannot contain '|' (it is used as a separator in the vault file).\n";
+        cout << "[ERROR] Username cannot contain '|' (it is used as a separator in the vault file).\n";
         return;
     }
 
     string password = readPassword("Password: ");
     string confirm = readPassword("Confirm password: ");
     if (password == "") {
-        cout << "Error: password cannot be empty.\n";
+        cout << "[ERROR] Password cannot be empty.\n";
         return;
     }
     if (password != confirm) {
-        cout << "Error: passwords do not match. Nothing was saved.\n";
+        cout << "[ERROR] Passwords do not match. Nothing was saved.\n";
         return;
     }
 
@@ -187,41 +196,44 @@ void addCredential(string masterKey) {
     rebuildBSTandHash();
     saveVault(masterKey);
     addLog("Added " + c.service);
-    cout << "Saved password for " << c.service << ".\n";
+    cout << "[OK]    Saved password for " << c.service << ".\n";
 }
 
 void unlockPassword(string masterKey) {
-    cout << "1. One service\n";
-    cout << "2. All services\n";
-    cout << "Enter choice: ";
+    printBoxText(" 1. One service");
+    printBoxText(" 2. All services");
+    printLine('-');
+    cout << ">> Enter choice: ";
     int option = readChoice();
 
     if (option == 1) {
         string service = readLine("Service name: ");
         Credential found;
         if (!searchHash(service, found)) {
-            cout << "Error: service '" << service << "' was not found.\n";
+            cout << "[ERROR] Service '" << service << "' was not found.\n";
             return;
         }
         // Ask for the master key again before showing a password
         if (readPassword("Enter master key again: ") != masterKey) {
-            cout << "Error: wrong master key.\n";
+            cout << "[ERROR] Wrong master key.\n";
             addLog("Failed attempt to show " + service);
             return;
         }
-        cout << "Username: " << found.username << "\n";
-        cout << "Password: " << xorEncrypt(found.encryptedPassword, masterKey) << "\n";
+        cout << "\n";
+        printTableHeader("Service", "Username", "Password");
+        printTableRow(found.service, found.username, xorEncrypt(found.encryptedPassword, masterKey));
+        printTableBorder();
         addLog("Showed password for " + service);
     } else if (option == 2) {
         if (readPassword("Enter master key again: ") != masterKey) {
-            cout << "Error: wrong master key.\n";
+            cout << "[ERROR] Wrong master key.\n";
             addLog("Failed attempt to show all passwords");
             return;
         }
         showAllUnlocked(masterKey);
         addLog("Showed all passwords");
     } else {
-        cout << "Error: please enter 1 or 2.\n";
+        cout << "[ERROR] Please enter 1 or 2.\n";
     }
 }
 
@@ -229,20 +241,20 @@ void deleteCredential(string masterKey) {
     string service = readLine("Service name to delete: ");
     Credential removed;
     if (!removeFromList(service, removed)) {
-        cout << "Error: service '" << service << "' was not found.\n";
+        cout << "[ERROR] Service '" << service << "' was not found.\n";
         return;
     }
     pushUndo(removed);
     rebuildBSTandHash();
     saveVault(masterKey);
     addLog("Deleted " + service);
-    cout << "Deleted " << service << ". (You can undo this with option 5.)\n";
+    cout << "[OK]    Deleted " << service << ". (You can undo this with option 5.)\n";
 }
 
 void undoDelete(string masterKey) {
     Credential c;
     if (!popUndo(c)) {
-        cout << "Nothing to undo.\n";
+        cout << "[INFO]  Nothing to undo.\n";
         return;
     }
 
@@ -250,8 +262,8 @@ void undoDelete(string masterKey) {
     Credential existing;
     if (searchHash(c.service, existing)) {
         pushUndo(c);   // put it back so it is not lost
-        cout << "Error: cannot restore '" << c.service << "' because a service with that name already exists.\n";
-        cout << "Delete the current '" << c.service << "' first, then undo again.\n";
+        cout << "[ERROR] Cannot restore '" << c.service << "' because a service with that name already exists.\n";
+        cout << "[TIP]   Delete the current '" << c.service << "' first, then undo again.\n";
         return;
     }
 
@@ -259,89 +271,101 @@ void undoDelete(string masterKey) {
     rebuildBSTandHash();
     saveVault(masterKey);
     addLog("Restored " + c.service);
-    cout << "Restored " << c.service << ".\n";
+    cout << "[OK]    Restored " << c.service << ".\n";
 }
 
 // ---------------- Main ----------------
 
 int main() {
     string masterKey;
-    cout << "===== VaultX Password Manager =====\n";
+    printTitle("VaultX  -  Password Manager");
+    printBoxText("");
+    printBoxText("  Your passwords, encrypted and stored on this computer.");
+    printBoxText("");
+    printLine('=');
 
     if (!vaultFileExists()) {
-        cout << "No vault found. Let's create one.\n";
+        cout << "[INFO]  No vault found. Let's create one.\n";
         bool created = false;
         for (int attempt = 1; attempt <= 3 && !created; attempt++) {
             masterKey = readPassword("Create master key: ");
             string confirm = readPassword("Confirm master key: ");
             if (masterKey == "") {
-                cout << "Error: master key cannot be empty.\n";
+                cout << "[ERROR] Master key cannot be empty.\n";
             } else if (masterKey != confirm) {
-                cout << "Error: keys do not match. Try again.\n";
+                cout << "[ERROR] Keys do not match. Try again.\n";
             } else {
                 created = true;
             }
         }
         if (!created) {
-            cout << "Too many failed attempts. Exiting.\n";
+            cout << "[ERROR] Too many failed attempts. Exiting.\n";
             return 1;
         }
         saveVault(masterKey);
         addLog("Created new vault");
-        cout << "Vault created.\n";
+        cout << "[OK]    Vault created.\n";
     } else {
         masterKey = readPassword("Enter master key: ");
         if (!checkMasterKey(masterKey)) {
-            cout << "Error: wrong master key. Access denied.\n";
+            cout << "[ERROR] Wrong master key. Access denied.\n";
             return 1;
         }
         loadVault();
         rebuildBSTandHash();
         addLog("Unlocked vault");
-        cout << "Vault unlocked.\n";
+        cout << "[OK]    Vault unlocked.\n";
     }
 
     int choice;
     do {
         showMenu();
         choice = readChoice();
-        cout << "\n";
 
         switch (choice) {
             case 1:
+                printSection("ADD PASSWORD");
                 addCredential(masterKey);
                 break;
             case 2:
+                printSection("ALL SERVICES");
                 showAllMasked();
                 addLog("Viewed all services");
                 break;
             case 3:
+                printSection("SHOW A PASSWORD");
                 unlockPassword(masterKey);
                 break;
             case 4:
+                printSection("DELETE PASSWORD");
                 deleteCredential(masterKey);
                 break;
             case 5:
+                printSection("UNDO LAST DELETE");
                 undoDelete(masterKey);
                 break;
             case 6: {
+                printSection("PASSWORD REUSE CHECK");
                 string service = readLine("Service name: ");
                 checkPasswordReuse(service);
                 addLog("Checked password reuse for " + service);
                 break;
             }
             case 7:
+                printSection("ACTIVITY LOG");
                 showLog();
                 break;
             case 8:
+                printSection("PASSWORD SIMILARITY CHECK");
                 showPasswordSimilarity(masterKey);
                 addLog("Ran password similarity check");
                 break;
             case 9:
-                cout << "Vault locked. Goodbye!\n";
+                cout << "\n";
+                printTitle("Vault locked. Goodbye!");
                 break;
             default:
-                cout << "Error: please enter a number from 1 to 9.\n";
+                cout << "\n[ERROR] Please enter a number from 1 to 9.\n";
         }
     } while (choice != 9);
 

@@ -5,6 +5,10 @@
 #include <string>
 using namespace std;
 
+// from display.cpp
+void printLine(char symbol);
+void printBoxText(string text);
+
 struct QueueNode {
     string message;
     QueueNode *next;
@@ -31,15 +35,17 @@ void addLog(string message) {
 // Prints every message from front to rear
 void showLog() {
     if (queueFront == NULL) {
-        cout << "Activity log is empty.\n";
+        cout << "[INFO]  Activity log is empty.\n";
         return;
     }
-    cout << "Activity log (oldest first):\n";
+    printBoxText("Oldest first:");
+    printLine('-');
     QueueNode *temp = queueFront;
     int number = 1;
     while (temp != NULL) {
-        cout << "  " << number << ". " << temp->message << "\n";
+        printBoxText(to_string(number) + ". " + temp->message);
         number++;
         temp = temp->next;
     }
+    printLine('-');
 }

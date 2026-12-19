@@ -17,6 +17,10 @@ struct Credential {
 
 int copyListToArray(Credential arr[]);        // from linked_list.cpp
 string xorEncrypt(string text, string key);   // from encryption.cpp
+// from display.cpp
+void printTableHeader(string col1, string col2, string col3);
+void printTableRow(string col1, string col2, string col3);
+void printTableBorder();
 
 Credential services[MAX_CREDENTIALS];         // the vertices
 int serviceCount = 0;
@@ -31,7 +35,7 @@ void dfs(int v, int &sharedCount) {
     visited[v] = true;
     for (int i = 0; i < serviceCount; i++) {
         if (graph[v][i] == 1 && !visited[i]) {
-            cout << "  - " << services[i].service << "\n";
+            cout << "   |-- " << services[i].service << "\n";
             sharedCount++;
             dfs(i, sharedCount);
         }
@@ -57,18 +61,20 @@ void checkPasswordReuse(string serviceName) {
     }
 
     if (start == -1) {
-        cout << "Error: service '" << serviceName << "' was not found.\n";
+        cout << "[ERROR] Service '" << serviceName << "' was not found.\n";
         return;
     }
 
     cout << "Services using the same password as " << serviceName << ":\n";
+    cout << "   " << serviceName << "\n";
     int sharedCount = 0;
     dfs(start, sharedCount);
 
     if (sharedCount == 0) {
-        cout << "  None. This password is unique.\n";
+        cout << "   (none)\n";
+        cout << "[OK]    This password is unique.\n";
     } else {
-        cout << "Warning: " << sharedCount << " other service(s) share this password!\n";
+        cout << "[WARN]  " << sharedCount << " other service(s) share this password!\n";
     }
 }
 
@@ -97,7 +103,7 @@ int similarityWeight(string a, string b) {
 void showPasswordSimilarity(string masterKey) {
     serviceCount = copyListToArray(services);
     if (serviceCount < 2) {
-        cout << "Add at least 2 services first.\n";
+        cout << "[INFO]  Add at least 2 services first.\n";
         return;
     }
 
@@ -149,20 +155,23 @@ void showPasswordSimilarity(string masterKey) {
         }
     }
 
-    cout << "Password similarity (Minimum Spanning Tree):\n";
+    cout << "Minimum Spanning Tree of password similarity:\n";
+    printTableHeader("Service 1", "Service 2", "Weight / Risk");
     int total = 0;
     for (int i = 1; i < serviceCount; i++) {
         int w = graph[i][parent[i]];
         total = total + w;
-        cout << "  " << services[parent[i]].service << " <--> " << services[i].service
-             << "  weight " << w;
+        string risk;
         if (w == 1) {
-            cout << "  (SAME password - change one!)\n";
+            risk = "1 - SAME";
         } else if (w == 2) {
-            cout << "  (similar pattern - risky)\n";
+            risk = "2 - SIMILAR";
         } else {
-            cout << "  (different - good)\n";
+            risk = "3 - DIFFERENT";
         }
+        printTableRow(services[parent[i]].service, services[i].service, risk);
     }
-    cout << "Total weight: " << total << " (lower total = more similar passwords)\n";
+    printTableBorder();
+    cout << "Total weight: " << total << "  (lower total = more similar passwords)\n";
+    cout << "1 = same password (change one!), 2 = similar pattern (risky), 3 = different (good)\n";
 }

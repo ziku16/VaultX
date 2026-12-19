@@ -81,14 +81,14 @@ void loadVault() {
         string parts[3];
         Credential c;
         if (!splitLine(line, parts) || parts[0] == "" || !fromHex(parts[2], c.encryptedPassword)) {
-            cout << "Warning: skipped broken line " << lineNumber << " in the vault file.\n";
+            cout << "[WARN]  Skipped broken line " << lineNumber << " in the vault file.\n";
             continue;
         }
         c.service = parts[0];
         c.username = parts[1];
 
         if (isInList(c.service)) {
-            cout << "Warning: skipped duplicate service '" << c.service
+            cout << "[WARN]  Skipped duplicate service '" << c.service
                  << "' on line " << lineNumber << ".\n";
             continue;
         }
@@ -99,7 +99,7 @@ void loadVault() {
 void saveVault(string key) {
     ofstream file(FILE_NAME);
     if (!file.is_open()) {
-        cout << "Error: could not save the vault file.\n";
+        cout << "[ERROR] Could not save the vault file.\n";
         return;
     }
 
