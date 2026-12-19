@@ -2,7 +2,20 @@
 #include <string>
 #include <limits>
 #include <stdexcept>
+#include <cstdlib>
+#include <termios.h>
+#include <unistd.h>
 using namespace std;
+
+// ANSI Terminal Colors (minimalist palette for dark Linux terminals)
+#define RESET   "\033[0m"
+#define BOLD    "\033[1m"
+#define DIM     "\033[2m"
+#define CYAN    "\033[36m"
+#define GREEN   "\033[32m"
+#define YELLOW  "\033[33m"
+#define RED     "\033[31m"
+#define WHITE   "\033[97m"
 
 struct Credential {
     string service;
@@ -43,23 +56,116 @@ void enqueueAuditLog(string msg);
 void displayAuditLogs();
 
 void analyzePasswordReuseDFS(string startService);
+void generateSecurityMST(string masterKey);
 
-// Resets cin error flags and discards invalid leftover characters on the line.
+// Clears the terminal screen
+void clearScreen() {
+    cout << "\033[2J\033[H";
+}
+
+// Resets cin error flags and discards leftover input on the current line
 void clearInputStream() {
     cin.clear();
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
 }
 
-// Safely reads an integer from cin; returns false if non-numeric input was entered.
+// Safely reads an integer from cin; returns false on non-numeric input
 bool readIntSafe(int &value) {
     if (cin >> value) {
+        clearInputStream();
         return true;
     }
     clearInputStream();
     return false;
 }
 
-// Keeps BST and Hash Table synchronized with the primary list after mutations.
+// Reads a secret string from the terminal while echoing '*' per character.
+// Handles Backspace/Delete and falls back to cin >> if stdin is not a TTY.
+string readMaskedPassword(const string &prompt) {
+    cout << prompt;
+    cout.flush();
+
+    if (!isatty(STDIN_FILENO)) {
+        string token;
+        cin >> token;
+        return token;
+    }
+
+    termios oldt{}, newt{};
+    if (tcgetattr(STDIN_FILENO, &oldt) != 0) {
+        string token;
+        cin >> token;
+        return token;
+    }
+
+    newt = oldt;
+    newt.c_lflag &= static_cast<tcflag_t>(~(ICANON | ECHO));
+    tcsetattr(STDIN_FILENO, TCSANOW, &newt);
+
+    string secret;
+    char ch;
+    while (read(STDIN_FILENO, &ch, 1) == 1) {
+        if (ch == '\n' || ch == '\r') {
+            cout << "\n";
+            break;
+        }
+        if (ch == 127 || ch == '\b') {
+            if (!secret.empty()) {
+                secret.pop_back();
+                cout << "\b \b";
+                cout.flush();
+            }
+        } else if (ch == 3) {
+            secret.clear();
+            cout << "\n";
+            break;
+        } else if (static_cast<unsigned char>(ch) >= 32) {
+            secret.push_back(ch);
+            cout << "*";
+            cout.flush();
+        }
+    }
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+    return secret;
+}
+
+// Pauses after an action so the user can read the output before menu redraw
+void pausePrompt() {
+    cout << "\n" << DIM << "Press Enter to continue..." << RESET;
+    cin.get();
+}
+
+void printBanner() {
+    cout << CYAN << BOLD;
+    cout << "╔══════════════════════════════════════════════╗\n";
+    cout << "║              " << WHITE << "V A U L T X" << CYAN << "                     ║\n";
+    cout << "║   " << DIM << RESET << CYAN << "Local Encrypted Password Manager" << BOLD << "           ║\n";
+    cout << "╚══════════════════════════════════════════════╝\n" << RESET;
+}
+
+void printMenu() {
+    cout << "\n" << CYAN << "┌──────────────────────────────────────────────┐\n";
+    cout << "│" << BOLD << WHITE << "  MAIN MENU                                   " << RESET << CYAN << "│\n";
+    cout << "├──────────────────────────────────────────────┤\n";
+    cout << "│  " << BOLD << WHITE << "[1]" << RESET << " Add Password                            " << CYAN << "│\n";
+    cout << "│  " << BOLD << WHITE << "[2]" << RESET << " View All Services (Masked)              " << CYAN << "│\n";
+    cout << "│  " << BOLD << WHITE << "[3]" << RESET << " Unlock Password (Specific / All)        " << CYAN << "│\n";
+    cout << "│  " << BOLD << WHITE << "[4]" << RESET << " Delete Password                         " << CYAN << "│\n";
+    cout << "│  " << BOLD << WHITE << "[5]" << RESET << " Undo Last Delete                        " << CYAN << "│\n";
+    cout << "│  " << BOLD << WHITE << "[6]" << RESET << " Check Password Reuse Risk               " << CYAN << "│\n";
+    cout << "│  " << BOLD << WHITE << "[7]" << RESET << " View Audit Log                          " << CYAN << "│\n";
+    cout << "│  " << BOLD << WHITE << "[8]" << RESET << " Analyze Dependency Tree                 " << CYAN << "│\n";
+    cout << "│  " << BOLD << RED   << "[9]" << RESET << " Exit & Lock Vault                       " << CYAN << "│\n";
+    cout << "└──────────────────────────────────────────────┘\n" << RESET;
+    cout << "\n" << BOLD << "  ❯ Choice: " << RESET;
+}
+
+void printStatus(string tag, string color, string msg) {
+    cout << "\n  " << color << BOLD << "[" << tag << "]" << RESET << " " << msg << "\n";
+}
+
+// Keeps BST and Hash Table synchronized with the primary list after mutations
 void syncAllIndexes() {
     clearBST();
     clearHash();
@@ -77,62 +183,75 @@ int main() {
     initHash();
     string masterKey = "";
 
+    clearScreen();
+    printBanner();
+
     try {
         if (!loadVault(masterKey)) {
+            cout << "\n" << YELLOW << "  First-time setup detected." << RESET << "\n";
             while (masterKey.empty()) {
-                cout << "\nWelcome to VaultX\n";
-                cout << "Create your Master Key: ";
-                cin >> masterKey;
-                if (cin.fail() || masterKey.empty()) {
-                    clearInputStream();
-                    masterKey = "";
-                    cout << "[ERROR] Master Key cannot be empty. Try again.\n";
+                string firstKey = readMaskedPassword("  ❯ Create your Master Key: ");
+                if (firstKey.empty()) {
+                    printStatus("ERR", RED, "Master Key cannot be empty. Try again.");
+                    continue;
                 }
+                string confirmKey = readMaskedPassword("  ❯ Confirm Master Key    : ");
+                if (firstKey != confirmKey) {
+                    printStatus("ERR", RED, "Master Keys do not match. Try again.");
+                    continue;
+                }
+                masterKey = firstKey;
             }
             saveVault(masterKey);
             enqueueAuditLog("Created new Master Key.");
-            cout << "[SAVED] Master Key initialized locally.\n";
+            printStatus("OK", GREEN, "Master Key initialized locally.");
+            pausePrompt();
         } else {
+            clearInputStream();
             enqueueAuditLog("Vault unlocked with Master Key.");
+            printStatus("OK", GREEN, "Vault unlocked successfully.");
+            pausePrompt();
         }
     } catch (const exception &e) {
-        cout << "\n[CRITICAL ERROR] Startup failed: " << e.what() << "\n";
+        printStatus("CRITICAL", RED, string("Startup failed: ") + e.what());
         return 1;
     }
 
     int choice = 0;
     do {
-        cout << "\nVaultX Menu\n";
-        cout << "1. Add Password\n";
-        cout << "2. View All Services (Masked)\n";
-        cout << "3. Unlock Password (Specific Service or All)\n";
-        cout << "4. Delete Password\n";
-        cout << "5. Undo Last Delete\n";
-        cout << "6. Check Password Reuse Risk\n";
-        cout << "7. View Audit Log\n";
-        cout << "8. Exit\n";
-        cout << "Choice: ";
+        clearScreen();
+        printBanner();
+        printMenu();
 
         if (!readIntSafe(choice)) {
-            cout << "[ERROR] Please enter a valid number (1-8).\n";
+            printStatus("ERR", RED, "Please enter a valid number (1-9).");
+            pausePrompt();
             continue;
         }
+
+        cout << "\n" << DIM << "────────────────────────────────────────────────" << RESET << "\n";
 
         switch (choice) {
             case 1: {
                 Credential cred;
-                string plainPass;
 
-                cout << "Service Name: ";
+                cout << BOLD << "  ADD CREDENTIAL\n" << RESET;
+                cout << "  Service Name   : ";
                 cin >> cred.service;
-                cout << "Username/Email: ";
+                cout << "  Username/Email : ";
                 cin >> cred.username;
-                cout << "Password: ";
-                cin >> plainPass;
+                clearInputStream();
 
-                if (cin.fail() || cred.service.empty() || cred.username.empty() || plainPass.empty()) {
-                    clearInputStream();
-                    cout << "[ERROR] Service name, username, and password are all required.\n";
+                string plainPass = readMaskedPassword("  Password       : ");
+                string confirmPass = readMaskedPassword("  Confirm Pass   : ");
+
+                if (cred.service.empty() || cred.username.empty() || plainPass.empty() || confirmPass.empty()) {
+                    printStatus("ERR", RED, "Service name, username, and password are required.");
+                    break;
+                }
+
+                if (plainPass != confirmPass) {
+                    printStatus("ERR", RED, "Passwords do not match. Credential was not saved.");
                     break;
                 }
 
@@ -143,9 +262,9 @@ int main() {
                     insertHash(cred);
                     saveVault(masterKey);
                     enqueueAuditLog("Added credential for " + cred.service);
-                    cout << "[SUCCESS] Stored securely.\n";
+                    printStatus("OK", GREEN, "Stored securely for " + cred.service + ".");
                 } catch (const exception &e) {
-                    cout << "[ERROR] Could not encrypt or store credential: " << e.what() << "\n";
+                    printStatus("ERR", RED, string("Could not encrypt or store: ") + e.what());
                 }
                 break;
             }
@@ -156,49 +275,49 @@ int main() {
             }
             case 3: {
                 int viewMode = 0;
-                cout << "\n1. Specific Service Name\n";
-                cout << "2. All Stored Passwords\n";
-                cout << "Select option: ";
+                cout << BOLD << "  UNLOCK PASSWORD\n" << RESET;
+                cout << "  [1] Specific Service Name\n";
+                cout << "  [2] All Stored Passwords\n";
+                cout << "\n" << BOLD << "  ❯ Option: " << RESET;
 
                 if (!readIntSafe(viewMode)) {
-                    cout << "[ERROR] Please enter 1 or 2.\n";
+                    printStatus("ERR", RED, "Please enter 1 or 2.");
                     break;
                 }
 
                 if (viewMode == 1) {
-                    string srv, keyCheck;
-                    cout << "Enter Service Name: ";
+                    string srv;
+                    cout << "\n  Service Name : ";
                     cin >> srv;
+                    clearInputStream();
 
                     Credential found;
                     if (!searchHash(srv, found)) {
-                        cout << "[NOT FOUND] No entry for " << srv << "\n";
+                        printStatus("NOT FOUND", YELLOW, "No entry for " + srv + ".");
                         break;
                     }
 
-                    cout << "Username: " << found.username << "\n";
-                    cout << "Enter Master Key to reveal password: ";
-                    cin >> keyCheck;
+                    cout << "  Username     : " << found.username << "\n";
+                    string keyCheck = readMaskedPassword("  Master Key   : ");
 
                     if (keyCheck != masterKey) {
-                        cout << "[DENIED] Invalid Master Key.\n";
+                        printStatus("DENIED", RED, "Invalid Master Key.");
                         enqueueAuditLog("Failed unlock attempt on " + srv);
                         break;
                     }
 
                     try {
-                        cout << "Password: " << xorCipher(found.encryptedPass, masterKey) << "\n";
+                        cout << "\n  " << GREEN << BOLD << "Password     : " << RESET
+                             << WHITE << xorCipher(found.encryptedPass, masterKey) << RESET << "\n";
                         enqueueAuditLog("Unlocked password for " + srv);
                     } catch (const exception &e) {
-                        cout << "[ERROR] Failed to decrypt password: " << e.what() << "\n";
+                        printStatus("ERR", RED, string("Failed to decrypt: ") + e.what());
                     }
                 } else if (viewMode == 2) {
-                    string keyCheck;
-                    cout << "Enter Master Key to reveal all passwords: ";
-                    cin >> keyCheck;
+                    string keyCheck = readMaskedPassword("\n  Master Key   : ");
 
                     if (keyCheck != masterKey) {
-                        cout << "[DENIED] Invalid Master Key.\n";
+                        printStatus("DENIED", RED, "Invalid Master Key.");
                         enqueueAuditLog("Failed unlock attempt for all passwords.");
                         break;
                     }
@@ -206,18 +325,20 @@ int main() {
                     displayAllUnlockedBST(masterKey);
                     enqueueAuditLog("Unlocked all stored passwords.");
                 } else {
-                    cout << "[ERROR] Invalid option. Choose 1 or 2.\n";
+                    printStatus("ERR", RED, "Invalid option. Choose 1 or 2.");
                 }
                 break;
             }
             case 4: {
                 string srv;
-                cout << "Enter Service Name to delete: ";
+                cout << BOLD << "  DELETE CREDENTIAL\n" << RESET;
+                cout << "  Service Name : ";
                 cin >> srv;
+                clearInputStream();
 
                 Credential removed;
                 if (!deleteByService(srv, removed)) {
-                    cout << "[NOT FOUND] Service not in vault.\n";
+                    printStatus("NOT FOUND", YELLOW, "Service '" + srv + "' not in vault.");
                     break;
                 }
 
@@ -225,13 +346,13 @@ int main() {
                 syncAllIndexes();
                 saveVault(masterKey);
                 enqueueAuditLog("Deleted " + srv);
-                cout << "[DELETED] Credential removed.\n";
+                printStatus("DELETED", YELLOW, "Removed '" + srv + "' (available for undo).");
                 break;
             }
             case 5: {
                 Credential restored;
                 if (!popUndoStack(restored)) {
-                    cout << "[EMPTY] Nothing to undo.\n";
+                    printStatus("EMPTY", YELLOW, "Nothing to undo.");
                     break;
                 }
 
@@ -239,13 +360,16 @@ int main() {
                 syncAllIndexes();
                 saveVault(masterKey);
                 enqueueAuditLog("Restored " + restored.service);
-                cout << "[RESTORED] " << restored.service << " recovered.\n";
+                printStatus("RESTORED", GREEN, "Recovered '" + restored.service + "'.");
                 break;
             }
             case 6: {
                 string srv;
-                cout << "Enter Service Name to analyze: ";
+                cout << BOLD << "  PASSWORD REUSE CHECK\n" << RESET;
+                cout << "  Service Name : ";
                 cin >> srv;
+                clearInputStream();
+
                 analyzePasswordReuseDFS(srv);
                 enqueueAuditLog("Checked password reuse for " + srv);
                 break;
@@ -255,14 +379,23 @@ int main() {
                 break;
             }
             case 8: {
-                cout << "Locking VaultX...\n";
+                generateSecurityMST(masterKey);
+                enqueueAuditLog("Generated vault security dependency tree.");
+                break;
+            }
+            case 9: {
+                cout << "\n" << CYAN << "  Locking VaultX... Goodbye.\n\n" << RESET;
                 break;
             }
             default: {
-                cout << "[ERROR] Invalid choice. Select between 1 and 8.\n";
+                printStatus("ERR", RED, "Invalid choice. Select between 1 and 9.");
             }
         }
-    } while (choice != 8);
+
+        if (choice != 9) {
+            pausePrompt();
+        }
+    } while (choice != 9);
 
     return 0;
 }
