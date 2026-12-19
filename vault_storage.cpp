@@ -23,6 +23,7 @@ void insertEndList(Credential cred);
 void syncAllIndexes();
 NodeView* collectListSnapshot();
 void freeListSnapshot(NodeView *head);
+string readMaskedPassword(const string &prompt);
 
 // Reversible XOR cipher; guards against an empty master key to avoid modulo by zero.
 string xorCipher(string text, string key) {
@@ -78,12 +79,10 @@ bool loadVault(string &masterKey) {
         return false;
     }
 
-    string attempt;
-    cout << "\nVaultX Password Manager\n";
-    cout << "Enter Master Key to unlock vault: ";
-    cin >> attempt;
+    // Masked input so the Master Key is never echoed to the screen
+    string attempt = readMaskedPassword("\n  ❯ Enter Master Key to unlock vault: ");
 
-    if (cin.fail() || attempt.empty()) {
+    if (attempt.empty()) {
         cout << "\n[ERROR] Invalid Master Key input.\n";
         in.close();
         exit(1);
@@ -93,7 +92,7 @@ bool loadVault(string &masterKey) {
         if (xorCipher(fromHex(verifyHex), attempt) != "VAULTX_OK") {
             cout << "\n[ACCESS DENIED] Incorrect Master Key!\n";
             in.close();
-            exit(0);
+            exit(1);
         }
     } catch (const exception &e) {
         cout << "\n[ERROR] Vault verification data is corrupted (" << e.what() << ").\n";

@@ -20,7 +20,8 @@ static HashNode *chain[TABLE_SIZE];
 static int hashKey(string service) {
     int sum = 0;
     for (int i = 0; i < (int)service.length(); i++) {
-        sum += (int)service[i];
+        // unsigned char keeps non-ASCII bytes positive, so the index is never negative
+        sum += (int)(unsigned char)service[i];
     }
     return sum % TABLE_SIZE;
 }

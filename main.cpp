@@ -80,21 +80,21 @@ bool readIntSafe(int &value) {
 }
 
 // Reads a secret string from the terminal while echoing '*' per character.
-// Handles Backspace/Delete and falls back to cin >> if stdin is not a TTY.
+// Handles Backspace/Delete and falls back to reading a full line if stdin is not a TTY.
 string readMaskedPassword(const string &prompt) {
     cout << prompt;
     cout.flush();
 
     if (!isatty(STDIN_FILENO)) {
         string token;
-        cin >> token;
+        getline(cin, token);
         return token;
     }
 
     termios oldt{}, newt{};
     if (tcgetattr(STDIN_FILENO, &oldt) != 0) {
         string token;
-        cin >> token;
+        getline(cin, token);
         return token;
     }
 
@@ -207,7 +207,6 @@ int main() {
             printStatus("OK", GREEN, "Master Key initialized locally.");
             pausePrompt();
         } else {
-            clearInputStream();
             enqueueAuditLog("Vault unlocked with Master Key.");
             printStatus("OK", GREEN, "Vault unlocked successfully.");
             pausePrompt();
