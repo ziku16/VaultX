@@ -237,6 +237,19 @@ int main() {
                 cout << BOLD << "  ADD CREDENTIAL\n" << RESET;
                 cout << "  Service Name   : ";
                 cin >> cred.service;
+                clearInputStream();
+
+                // Reject duplicates up front so the user isn't asked for a password first
+                Credential existing;
+                if (searchHash(cred.service, existing)) {
+                    printStatus("DUPLICATE", RED,
+                        "A credential for '" + cred.service + "' already exists (username: "
+                        + existing.username + ").");
+                    cout << "  " << DIM << "Use [4] Delete Password first if you want to replace it."
+                         << RESET << "\n";
+                    break;
+                }
+
                 cout << "  Username/Email : ";
                 cin >> cred.username;
                 clearInputStream();
@@ -352,6 +365,18 @@ int main() {
                 Credential restored;
                 if (!popUndoStack(restored)) {
                     printStatus("EMPTY", YELLOW, "Nothing to undo.");
+                    break;
+                }
+
+                // A new entry with the same name was added after the delete:
+                // keep the deleted one on the undo stack instead of creating a duplicate
+                Credential existing;
+                if (searchHash(restored.service, existing)) {
+                    pushUndoStack(restored);
+                    printStatus("DUPLICATE", RED,
+                        "Cannot restore '" + restored.service + "': a credential with that name already exists.");
+                    cout << "  " << DIM << "Delete the current '" << restored.service
+                         << "' first, then undo again." << RESET << "\n";
                     break;
                 }
 

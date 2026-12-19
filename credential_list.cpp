@@ -71,6 +71,18 @@ void insertEndList(Credential cred) {
     }
 }
 
+// Returns true if a credential with this exact service name is already in the list.
+bool existsInList(string srv) {
+    Nodetype *p = first;
+    while (p != NULL) {
+        if (p->data.service == srv) {
+            return true;
+        }
+        p = p->next;
+    }
+    return false;
+}
+
 bool deleteByService(string srv, Credential &removedCred) {
     Nodetype *q = first, *q1 = NULL;
     while (q != NULL && q->data.service != srv) {

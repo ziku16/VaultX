@@ -20,6 +20,7 @@ struct NodeView {
 
 void clearVaultList();
 void insertEndList(Credential cred);
+bool existsInList(string srv);
 void syncAllIndexes();
 NodeView* collectListSnapshot();
 void freeListSnapshot(NodeView *head);
@@ -124,6 +125,11 @@ bool loadVault(string &masterKey) {
 
             if (cred.service.empty()) {
                 cout << "[WARNING] Skipped record with empty service name at line " << lineNum << ".\n";
+                continue;
+            }
+            if (existsInList(cred.service)) {
+                cout << "[WARNING] Skipped duplicate service '" << cred.service
+                     << "' at line " << lineNum << " (keeping the first entry).\n";
                 continue;
             }
             insertEndList(cred);
