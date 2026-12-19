@@ -1,3 +1,5 @@
+// Rates how similar stored passwords are and links services with a
+// Minimum Spanning Tree (Prim's Algorithm) on an adjacency matrix.
 #include <iostream>
 #include <string>
 #include <climits>

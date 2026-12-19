@@ -15,10 +15,6 @@ struct StackNode {
 
 static StackNode *stackHead = NULL;
 
-bool isUndoStackEmpty() {
-    return (stackHead == NULL);
-}
-
 void pushUndoStack(Credential cred) {
     StackNode *temp = new StackNode;
     temp->data = cred;

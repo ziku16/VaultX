@@ -48,7 +48,6 @@ void clearHash();
 void insertHash(Credential cred);
 bool searchHash(string service, Credential &foundCred);
 
-bool isUndoStackEmpty();
 void pushUndoStack(Credential cred);
 bool popUndoStack(Credential &outCred);
 
@@ -155,7 +154,7 @@ void printMenu() {
     cout << "│  " << BOLD << WHITE << "[5]" << RESET << " Undo Last Delete                        " << CYAN << "│\n";
     cout << "│  " << BOLD << WHITE << "[6]" << RESET << " Check Password Reuse Risk               " << CYAN << "│\n";
     cout << "│  " << BOLD << WHITE << "[7]" << RESET << " View Audit Log                          " << CYAN << "│\n";
-    cout << "│  " << BOLD << WHITE << "[8]" << RESET << " Analyze Dependency Tree                 " << CYAN << "│\n";
+    cout << "│  " << BOLD << WHITE << "[8]" << RESET << " Password Similarity Check               " << CYAN << "│\n";
     cout << "│  " << BOLD << RED   << "[9]" << RESET << " Exit & Lock Vault                       " << CYAN << "│\n";
     cout << "└──────────────────────────────────────────────┘\n" << RESET;
     cout << "\n" << BOLD << "  ❯ Choice: " << RESET;
@@ -404,7 +403,7 @@ int main() {
             }
             case 8: {
                 generateSecurityMST(masterKey);
-                enqueueAuditLog("Generated vault security dependency tree.");
+                enqueueAuditLog("Ran password similarity check.");
                 break;
             }
             case 9: {

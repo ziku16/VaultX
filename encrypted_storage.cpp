@@ -1,3 +1,4 @@
+// Encrypts credentials (XOR cipher + hex) and saves/loads the vault file vaultx_data.txt.
 #include <iostream>
 #include <fstream>
 #include <string>
