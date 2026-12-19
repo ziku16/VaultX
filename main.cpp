@@ -1,6 +1,5 @@
-// main.cpp
 // VaultX - a simple password manager (Data Structures project)
-//
+
 // Data structures used:
 //   Linked List  -> stores all credentials                (linked_list.cpp)
 //   BST          -> shows services in A-Z order           (bst.cpp)
@@ -8,9 +7,6 @@
 //   Stack        -> undo the last delete                   (stack.cpp)
 //   Queue        -> activity log                           (queue.cpp)
 //   Graph        -> password reuse (DFS) and similarity (Prim's MST)  (graph.cpp)
-//
-// Build: g++ *.cpp -o vaultx
-// Run:   ./vaultx
 
 #include <iostream>
 #include <string>
