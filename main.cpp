@@ -238,6 +238,14 @@ int main() {
                 cin >> cred.service;
                 clearInputStream();
 
+                // '|' separates fields in vaultx_data.txt, so it would corrupt the saved record
+                if (cred.service.find('|') != string::npos) {
+                    printStatus("INVALID", RED, "Service name cannot contain the '|' character.");
+                    cout << "  " << DIM << "It is used as a separator in the vault file. Try again without it."
+                         << RESET << "\n";
+                    break;
+                }
+
                 // Reject duplicates up front so the user isn't asked for a password first
                 Credential existing;
                 if (searchHash(cred.service, existing)) {
@@ -252,6 +260,13 @@ int main() {
                 cout << "  Username/Email : ";
                 cin >> cred.username;
                 clearInputStream();
+
+                if (cred.username.find('|') != string::npos) {
+                    printStatus("INVALID", RED, "Username/Email cannot contain the '|' character.");
+                    cout << "  " << DIM << "It is used as a separator in the vault file. Try again without it."
+                         << RESET << "\n";
+                    break;
+                }
 
                 string plainPass = readMaskedPassword("  Password       : ");
                 string confirmPass = readMaskedPassword("  Confirm Pass   : ");
